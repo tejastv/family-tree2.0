@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useEffect } from 'react';
 import ReactFlow, {
   Controls,
   Background,
@@ -13,7 +13,8 @@ import ReactFlow, {
   type OnEdgesChange,
   type OnConnect,
   useReactFlow,
-  ReactFlowProvider,
+  useNodesState,
+  useEdgesState,
 } from 'reactflow';
 import 'reactflow/dist/base.css';
 
@@ -30,10 +31,13 @@ const nodeTypes = {
   familyMember: FamilyMemberNode,
 };
 
-function KinfolkMapper() {
+export default function KinfolkMapper() {
   const [members, setMembers] = useState<FamilyMember[]>([]);
   const [relationships, setRelationships] = useState<Relationship[]>([]);
   
+  const [nodes, setNodes, onNodesChange] = useNodesState([]);
+  const [edges, setEdges, onEdgesChange] = useEdgesState([]);
+
   const [editingMember, setEditingMember] = useState<FamilyMember | null>(null);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
 
@@ -50,58 +54,28 @@ function KinfolkMapper() {
     }
   }, [members]);
 
-  const nodes: Node<any>[] = useMemo(() => members.map(m => ({
-    id: m.id,
-    type: 'familyMember',
-    position: m.position,
-    data: { member: m, onEdit: handleEditMember },
-  })), [members, handleEditMember]);
+  useEffect(() => {
+    const newNodes = members.map(m => ({
+      id: m.id,
+      type: 'familyMember',
+      position: m.position,
+      data: { member: m, onEdit: handleEditMember },
+    }));
+    setNodes(newNodes);
+  }, [members, handleEditMember, setNodes]);
+
+  useEffect(() => {
+    const newEdges = relationships.map(r => ({
+      id: r.id,
+      source: r.source,
+      target: r.target,
+      label: r.type,
+      type: 'smoothstep',
+      markerEnd: { type: 'arrowclosed' },
+    }));
+    setEdges(newEdges);
+  }, [relationships, setEdges]);
   
-  const edges: Edge<any>[] = useMemo(() => relationships.map(r => ({
-    id: r.id,
-    source: r.source,
-    target: r.target,
-    label: r.type,
-    type: 'smoothstep',
-    markerEnd: { type: 'arrowclosed' },
-  })), [relationships]);
-
-  const onNodesChange: OnNodesChange = useCallback(
-    (changes) => {
-      const updatedNodes = applyNodeChanges(changes, nodes);
-      const updatedMembers = updatedNodes.map((node) => {
-        const member = members.find((m) => m.id === node.id);
-        if (!member) return null; // Should not happen
-        return {
-          ...member,
-          position: node.position,
-        };
-      }).filter((m): m is FamilyMember => m !== null);
-      setMembers(updatedMembers);
-    },
-    [nodes, members]
-  );
-  
-  const onEdgesChange: OnEdgesChange = useCallback(
-    (changes) => {
-      const updatedEdges = applyEdgeChanges(changes, edges);
-      const updatedRelationships = updatedEdges
-        .map((edge) => {
-          const rel = relationships.find(r => r.id === edge.id);
-          return rel ? { ...rel, source: edge.source, target: edge.target } : null;
-        })
-        .filter((r): r is Relationship => r !== null);
-
-      if (changes.some(c => c.type === 'remove')) {
-        const removedEdgeIds = new Set(changes.filter(c => c.type === 'remove').map(c => c.id));
-        setRelationships(relationships.filter(r => !removedEdgeIds.has(r.id)));
-      } else {
-        setRelationships(updatedRelationships);
-      }
-    },
-    [edges, relationships]
-  );
-
   const onConnect: OnConnect = useCallback((connection) => {
     if (connection.source && connection.target) {
       if (connection.source === connection.target) {
@@ -133,7 +107,8 @@ function KinfolkMapper() {
         x: -pane.x / pane.zoom + 100 + Math.random() * 200,
         y: -pane.y / pane.zoom + 100 + Math.random() * 100,
       };
-      setMembers([...members, { ...member, position: newPosition }]);
+      const newMember = { ...member, position: newPosition };
+      setMembers([...members, newMember]);
     }
     setIsSheetOpen(false);
     setEditingMember(null);
@@ -147,13 +122,13 @@ function KinfolkMapper() {
 
   const handleSaveRelationship = (type: string) => {
     if (newRelationship && newRelationship.source && newRelationship.target) {
-      const newEdge: Relationship = {
+      const newRel: Relationship = {
         id: `e${newRelationship.source}-${newRelationship.target}-${Math.random()}`,
         source: newRelationship.source,
         target: newRelationship.target,
         type: type,
       };
-      setRelationships((rels) => addEdge(newEdge, rels) as Relationship[]);
+      setRelationships((rels) => [...rels, newRel]);
     }
     setIsRelationshipModalOpen(false);
     setNewRelationship(null);
@@ -231,5 +206,3 @@ function KinfolkMapper() {
     </div>
   );
 }
-
-export default KinfolkMapper;
