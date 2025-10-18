@@ -4,6 +4,7 @@ import { useState, useCallback, useMemo } from 'react';
 import ReactFlow, {
   Controls,
   Background,
+  applyNodeChanges,
   applyEdgeChanges,
   addEdge,
   type Node,
@@ -29,7 +30,7 @@ const nodeTypes = {
   familyMember: FamilyMemberNode,
 };
 
-function KinfolkMapperFlow() {
+function KinfolkMapper() {
   const [members, setMembers] = useState<FamilyMember[]>([]);
   const [relationships, setRelationships] = useState<Relationship[]>([]);
   
@@ -49,14 +50,14 @@ function KinfolkMapperFlow() {
     }
   }, [members]);
 
-  const nodes: Node[] = useMemo(() => members.map(m => ({
+  const nodes: Node<any>[] = useMemo(() => members.map(m => ({
     id: m.id,
     type: 'familyMember',
     position: m.position,
     data: { member: m, onEdit: handleEditMember },
   })), [members, handleEditMember]);
   
-  const edges: Edge[] = useMemo(() => relationships.map(r => ({
+  const edges: Edge<any>[] = useMemo(() => relationships.map(r => ({
     id: r.id,
     source: r.source,
     target: r.target,
@@ -67,31 +68,38 @@ function KinfolkMapperFlow() {
 
   const onNodesChange: OnNodesChange = useCallback(
     (changes) => {
-      changes.forEach(change => {
-        if (change.type === 'position' && change.position) {
-          setMembers(prevMembers => prevMembers.map(m => 
-            m.id === change.id ? { ...m, position: change.position! } : m
-          ));
-        }
-      });
+      const updatedNodes = applyNodeChanges(changes, nodes);
+      const updatedMembers = updatedNodes.map((node) => {
+        const member = members.find((m) => m.id === node.id);
+        if (!member) return null; // Should not happen
+        return {
+          ...member,
+          position: node.position,
+        };
+      }).filter((m): m is FamilyMember => m !== null);
+      setMembers(updatedMembers);
     },
-    [setMembers]
+    [nodes, members]
   );
   
   const onEdgesChange: OnEdgesChange = useCallback(
     (changes) => {
-      setRelationships((prevRelationships) => {
-        const updatedEdges = applyEdgeChanges(changes, edges);
-        // This logic is flawed and needs to be improved
-        // For now, we just clear relationships if an edge is removed
-        if (changes.some(c => c.type === 'remove')) {
-            const removedEdgeIds = new Set(changes.filter(c => c.type === 'remove').map(c => c.id));
-            return prevRelationships.filter(r => !removedEdgeIds.has(r.id));
-        }
-        return prevRelationships;
-      });
+      const updatedEdges = applyEdgeChanges(changes, edges);
+      const updatedRelationships = updatedEdges
+        .map((edge) => {
+          const rel = relationships.find(r => r.id === edge.id);
+          return rel ? { ...rel, source: edge.source, target: edge.target } : null;
+        })
+        .filter((r): r is Relationship => r !== null);
+
+      if (changes.some(c => c.type === 'remove')) {
+        const removedEdgeIds = new Set(changes.filter(c => c.type === 'remove').map(c => c.id));
+        setRelationships(relationships.filter(r => !removedEdgeIds.has(r.id)));
+      } else {
+        setRelationships(updatedRelationships);
+      }
     },
-    [edges]
+    [edges, relationships]
   );
 
   const onConnect: OnConnect = useCallback((connection) => {
@@ -145,7 +153,7 @@ function KinfolkMapperFlow() {
         target: newRelationship.target,
         type: type,
       };
-      setRelationships((rels) => [...rels, newEdge]);
+      setRelationships((rels) => addEdge(newEdge, rels) as Relationship[]);
     }
     setIsRelationshipModalOpen(false);
     setNewRelationship(null);
@@ -224,10 +232,4 @@ function KinfolkMapperFlow() {
   );
 }
 
-export default function KinfolkMapper() {
-  return (
-    <ReactFlowProvider>
-      <KinfolkMapperFlow />
-    </ReactFlowProvider>
-  );
-}
+export default KinfolkMapper;
