@@ -1,3 +1,5 @@
+'use client';
+
 import KinfolkMapper from "@/components/kinfolk-mapper";
 import { ReactFlowProvider } from "reactflow";
 
