@@ -4,7 +4,6 @@ import { useState, useCallback, useMemo } from 'react';
 import ReactFlow, {
   Controls,
   Background,
-  applyNodeChanges,
   applyEdgeChanges,
   addEdge,
   type Node,
@@ -13,6 +12,7 @@ import ReactFlow, {
   type OnEdgesChange,
   type OnConnect,
   useReactFlow,
+  ReactFlowProvider,
 } from 'reactflow';
 import 'reactflow/dist/base.css';
 
@@ -29,7 +29,7 @@ const nodeTypes = {
   familyMember: FamilyMemberNode,
 };
 
-export default function KinfolkMapper() {
+function KinfolkMapperFlow() {
   const [members, setMembers] = useState<FamilyMember[]>([]);
   const [relationships, setRelationships] = useState<Relationship[]>([]);
   
@@ -39,13 +39,22 @@ export default function KinfolkMapper() {
   const [isRelationshipModalOpen, setIsRelationshipModalOpen] = useState(false);
   const [newRelationship, setNewRelationship] = useState<Partial<Relationship> | null>(null);
   const { toast } = useToast();
+  const reactFlowInstance = useReactFlow();
+
+  const handleEditMember = useCallback((memberId: string) => {
+    const member = members.find((m) => m.id === memberId);
+    if (member) {
+      setEditingMember(member);
+      setIsSheetOpen(true);
+    }
+  }, [members]);
 
   const nodes: Node[] = useMemo(() => members.map(m => ({
     id: m.id,
     type: 'familyMember',
     position: m.position,
     data: { member: m, onEdit: handleEditMember },
-  })), [members]);
+  })), [members, handleEditMember]);
   
   const edges: Edge[] = useMemo(() => relationships.map(r => ({
     id: r.id,
@@ -73,12 +82,13 @@ export default function KinfolkMapper() {
     (changes) => {
       setRelationships((prevRelationships) => {
         const updatedEdges = applyEdgeChanges(changes, edges);
-        return updatedEdges.map(({ id, source, target, label }) => ({
-          id,
-          source,
-          target,
-          type: label as string,
-        }));
+        // This logic is flawed and needs to be improved
+        // For now, we just clear relationships if an edge is removed
+        if (changes.some(c => c.type === 'remove')) {
+            const removedEdgeIds = new Set(changes.filter(c => c.type === 'remove').map(c => c.id));
+            return prevRelationships.filter(r => !removedEdgeIds.has(r.id));
+        }
+        return prevRelationships;
       });
     },
     [edges]
@@ -104,16 +114,7 @@ export default function KinfolkMapper() {
     setIsSheetOpen(true);
   };
 
-  const handleEditMember = (memberId: string) => {
-    const member = members.find((m) => m.id === memberId);
-    if (member) {
-      setEditingMember(member);
-      setIsSheetOpen(true);
-    }
-  };
-
   const handleSaveMember = (member: FamilyMember) => {
-    const reactFlowInstance = useReactFlow();
     const isEditing = !!editingMember;
 
     if (isEditing) {
@@ -150,8 +151,6 @@ export default function KinfolkMapper() {
     setNewRelationship(null);
   };
   
-  const allMemberIds = useMemo(() => members.map(m => m.id), [members]);
-
   return (
     <div className="flex flex-col min-h-screen">
       <header className="sticky top-0 z-10 bg-background/80 backdrop-blur-sm border-b">
@@ -222,5 +221,13 @@ export default function KinfolkMapper() {
         onSave={handleSaveRelationship}
       />
     </div>
+  );
+}
+
+export default function KinfolkMapper() {
+  return (
+    <ReactFlowProvider>
+      <KinfolkMapperFlow />
+    </ReactFlowProvider>
   );
 }
