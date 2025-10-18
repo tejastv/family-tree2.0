@@ -12,6 +12,7 @@ import ReactFlow, {
   useNodesState,
   useEdgesState,
   NodeChange,
+  applyNodeChanges,
 } from 'reactflow';
 import 'reactflow/dist/base.css';
 
@@ -44,23 +45,25 @@ function KinfolkMapperFlow() {
   const reactFlowInstance = useReactFlow();
 
   const handleEditMember = useCallback((memberId: string) => {
-    const node = nodes.find((n) => n.id === memberId);
+    const node = reactFlowInstance.getNode(memberId);
     if (node) {
       setEditingMember(node.data.member);
       setIsSheetOpen(true);
     }
-  }, [nodes]);
+  }, [reactFlowInstance]);
 
   useEffect(() => {
-    // Keep nodes and their data in sync
-    setNodes((currentNodes) => currentNodes.map(n => ({
-      ...n,
-      data: {
-        ...n.data,
-        onEdit: handleEditMember,
-      }
-    })));
-  }, [nodes.length, handleEditMember, setNodes]);
+    // Re-assign the onEdit handler to nodes when it changes
+    setNodes((nds) =>
+      nds.map((node) => ({
+        ...node,
+        data: {
+          ...node.data,
+          onEdit: handleEditMember,
+        },
+      }))
+    );
+  }, [handleEditMember, setNodes]);
 
 
   useEffect(() => {
@@ -96,15 +99,18 @@ function KinfolkMapperFlow() {
   };
 
   const handleSaveMember = (member: FamilyMember) => {
-    const isEditing = !!editingMember;
+    const isEditing = nodes.some((node) => node.id === member.id);
 
     if (isEditing) {
-      setNodes((currentNodes) => currentNodes.map((node) => {
-        if (node.id === member.id) {
-          return { ...node, data: { ...node.data, member } };
-        }
-        return node;
-      }));
+      setNodes((nds) =>
+        nds.map((node) => {
+          if (node.id === member.id) {
+            // when editing, we must preserve the position
+            return { ...node, data: { ...node.data, member: {...member, position: node.position} } };
+          }
+          return node;
+        })
+      );
     } else {
       const pane = reactFlowInstance.getViewport();
       const newPosition = {
@@ -117,8 +123,8 @@ function KinfolkMapperFlow() {
         type: 'familyMember',
         position: newMember.position,
         data: { member: newMember, onEdit: handleEditMember },
-      }
-      setNodes((currentNodes) => [...currentNodes, newNode]);
+      };
+      setNodes((nds) => [...nds, newNode]);
     }
     setIsSheetOpen(false);
     setEditingMember(null);
