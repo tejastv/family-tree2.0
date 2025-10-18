@@ -17,6 +17,7 @@ const SuggestConnectionsInputSchema = z.object({
       name: z.string().describe('Name of the family member.'),
       dateOfBirth: z.string().optional().describe('Date of birth of the family member.'),
       placeOfBirth: z.string().optional().describe('Place of birth of the family member.'),
+      position: z.object({ x: z.number(), y: z.number() }),
     })
   ).describe('Array of family members with their details.'),
   currentMemberId: z.string().describe('The ID of the family member to find connections for.'),

@@ -74,6 +74,7 @@ export function EditMemberSheet({ isOpen, onOpenChange, onSave, onDelete, member
   const onSubmit = (values: FormValues) => {
     const memberData: FamilyMember = {
       id: member?.id || crypto.randomUUID(),
+      position: member?.position || { x: 0, y: 0 },
       ...values,
       dateOfBirth: date ? date.toISOString() : undefined,
     };

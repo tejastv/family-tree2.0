@@ -9,4 +9,12 @@ export type FamilyMember = {
   name: string;
   dateOfBirth?: string;
   placeOfBirth?: string;
+  position: { x: number; y: number };
+};
+
+export type Relationship = {
+  id: string;
+  source: string;
+  target: string;
+  type: string;
 };

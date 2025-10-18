@@ -1,11 +1,11 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { User, MapPin, Cake } from 'lucide-react';
+import { User, MapPin, Cake, Pencil } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { type FamilyMember } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
+import { Button } from './ui/button';
 
 interface FamilyMemberCardProps {
   member: FamilyMember;
@@ -22,37 +22,42 @@ export function FamilyMemberCard({ member, onEdit }: FamilyMemberCardProps) {
     }
   };
 
+  const calculateAge = (dateString?: string) => {
+    if (!dateString) return 'Age unknown';
+    try {
+      const age = new Date().getFullYear() - parseISO(dateString).getFullYear();
+      return `${age} years old`;
+    } catch {
+      return 'Age unknown';
+    }
+  }
+
   return (
-    <motion.div whileHover={{ y: -5, scale: 1.02 }} className="h-full">
-      <Card
-        className="h-full cursor-pointer transition-all duration-300 ease-in-out shadow-md hover:shadow-primary/20 hover:border-primary/50"
-        onClick={() => onEdit(member.id)}
-        aria-label={`Edit ${member.name}`}
-      >
-        <CardHeader>
-          <div className="flex items-start justify-between">
-            <CardTitle className="font-headline text-lg mb-1">{member.name}</CardTitle>
-            <div className="p-2 bg-primary/10 rounded-full">
-              <User className="w-5 h-5 text-primary" />
-            </div>
-          </div>
-          <CardDescription>
-            {member.dateOfBirth
-              ? `Born ${new Date().getFullYear() - parseISO(member.dateOfBirth).getFullYear()} years ago`
-              : 'Age unknown'}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3 text-sm">
-          <div className="flex items-center gap-3">
-            <Cake className="w-4 h-4 text-muted-foreground shrink-0" />
-            <span>{formatDate(member.dateOfBirth)}</span>
-          </div>
-          <div className="flex items-center gap-3">
-            <MapPin className="w-4 h-4 text-muted-foreground shrink-0" />
-            <span className="truncate">{member.placeOfBirth || 'N/A'}</span>
-          </div>
-        </CardContent>
-      </Card>
-    </motion.div>
+    <Card
+      className="w-64 bg-card shadow-lg rounded-lg border-2 border-transparent hover:border-primary/50 transition-colors duration-300"
+      aria-label={member.name}
+    >
+      <CardHeader>
+        <div className="flex items-start justify-between">
+          <CardTitle className="font-headline text-lg mb-1">{member.name}</CardTitle>
+          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => onEdit(member.id)}>
+            <Pencil className="w-4 h-4" />
+          </Button>
+        </div>
+        <CardDescription>
+          {calculateAge(member.dateOfBirth)}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        <div className="flex items-center gap-3">
+          <Cake className="w-4 h-4 text-muted-foreground shrink-0" />
+          <span>{formatDate(member.dateOfBirth)}</span>
+        </div>
+        <div className="flex items-center gap-3">
+          <MapPin className="w-4 h-4 text-muted-foreground shrink-0" />
+          <span className="truncate">{member.placeOfBirth || 'N/A'}</span>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
