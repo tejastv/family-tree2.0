@@ -14,7 +14,7 @@ import ReactFlow, {
   type OnConnect,
   useReactFlow,
 } from 'reactflow';
-import 'reactflow/dist/style.css';
+import 'reactflow/dist/base.css';
 
 import { Plus, Users, GitFork } from 'lucide-react';
 import { type FamilyMember, type Relationship } from '@/lib/types';
