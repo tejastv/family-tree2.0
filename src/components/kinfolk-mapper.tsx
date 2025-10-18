@@ -1,20 +1,17 @@
 'use client';
 
-import { useState, useCallback, useMemo, useEffect } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import ReactFlow, {
   Controls,
   Background,
-  applyNodeChanges,
-  applyEdgeChanges,
+  OnNodesChange,
+  OnEdgesChange,
   addEdge,
-  type Node,
-  type Edge,
-  type OnNodesChange,
-  type OnEdgesChange,
   type OnConnect,
   useReactFlow,
   useNodesState,
   useEdgesState,
+  NodeChange,
 } from 'reactflow';
 import 'reactflow/dist/base.css';
 
@@ -26,43 +23,45 @@ import { FamilyMemberNode } from '@/components/family-member-node';
 import { EditMemberSheet } from '@/components/edit-member-sheet';
 import { EditRelationshipModal } from './edit-relationship-modal';
 import { useToast } from '@/hooks/use-toast';
+import { ReactFlowProvider } from 'reactflow';
 
 const nodeTypes = {
   familyMember: FamilyMemberNode,
 };
 
-export default function KinfolkMapper() {
-  const [members, setMembers] = useState<FamilyMember[]>([]);
-  const [relationships, setRelationships] = useState<Relationship[]>([]);
-  
+function KinfolkMapperFlow() {
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
+  const [relationships, setRelationships] = useState<Relationship[]>([]);
 
   const [editingMember, setEditingMember] = useState<FamilyMember | null>(null);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
 
   const [isRelationshipModalOpen, setIsRelationshipModalOpen] = useState(false);
   const [newRelationship, setNewRelationship] = useState<Partial<Relationship> | null>(null);
+  
   const { toast } = useToast();
   const reactFlowInstance = useReactFlow();
 
   const handleEditMember = useCallback((memberId: string) => {
-    const member = members.find((m) => m.id === memberId);
-    if (member) {
-      setEditingMember(member);
+    const node = nodes.find((n) => n.id === memberId);
+    if (node) {
+      setEditingMember(node.data.member);
       setIsSheetOpen(true);
     }
-  }, [members]);
+  }, [nodes]);
 
   useEffect(() => {
-    const newNodes = members.map(m => ({
-      id: m.id,
-      type: 'familyMember',
-      position: m.position,
-      data: { member: m, onEdit: handleEditMember },
-    }));
-    setNodes(newNodes);
-  }, [members, handleEditMember, setNodes]);
+    // Keep nodes and their data in sync
+    setNodes((currentNodes) => currentNodes.map(n => ({
+      ...n,
+      data: {
+        ...n.data,
+        onEdit: handleEditMember,
+      }
+    })));
+  }, [nodes.length, handleEditMember, setNodes]);
+
 
   useEffect(() => {
     const newEdges = relationships.map(r => ({
@@ -100,7 +99,12 @@ export default function KinfolkMapper() {
     const isEditing = !!editingMember;
 
     if (isEditing) {
-      setMembers(members.map((m) => (m.id === member.id ? member : m)));
+      setNodes((currentNodes) => currentNodes.map((node) => {
+        if (node.id === member.id) {
+          return { ...node, data: { ...node.data, member } };
+        }
+        return node;
+      }));
     } else {
       const pane = reactFlowInstance.getViewport();
       const newPosition = {
@@ -108,15 +112,22 @@ export default function KinfolkMapper() {
         y: -pane.y / pane.zoom + 100 + Math.random() * 100,
       };
       const newMember = { ...member, position: newPosition };
-      setMembers([...members, newMember]);
+      const newNode = {
+        id: newMember.id,
+        type: 'familyMember',
+        position: newMember.position,
+        data: { member: newMember, onEdit: handleEditMember },
+      }
+      setNodes((currentNodes) => [...currentNodes, newNode]);
     }
     setIsSheetOpen(false);
     setEditingMember(null);
   };
 
   const handleDeleteMember = (memberId: string) => {
-    setMembers(members.filter((m) => m.id !== memberId));
-    setRelationships(relationships.filter(r => r.source !== memberId && r.target !== memberId));
+    setNodes((nds) => nds.filter((node) => node.id !== memberId));
+    setEdges((eds) => eds.filter((edge) => edge.source !== memberId && edge.target !== memberId));
+    setRelationships(rels => rels.filter(r => r.source !== memberId && r.target !== memberId));
     setIsSheetOpen(false);
   };
 
@@ -133,6 +144,8 @@ export default function KinfolkMapper() {
     setIsRelationshipModalOpen(false);
     setNewRelationship(null);
   };
+
+  const allMembers = nodes.map(node => node.data.member);
   
   return (
     <div className="flex flex-col min-h-screen">
@@ -148,7 +161,7 @@ export default function KinfolkMapper() {
         </div>
       </header>
       <main className="flex-1 w-full h-[calc(100vh-4rem)]">
-        {members.length === 0 ? (
+        {nodes.length === 0 ? (
           <div className="text-center flex flex-col items-center justify-center h-full">
             <Users className="h-16 w-16 text-muted-foreground mb-4" />
             <h2 className="text-2xl font-headline font-semibold text-foreground mb-2">Your Family Tree is Empty</h2>
@@ -196,7 +209,7 @@ export default function KinfolkMapper() {
         onSave={handleSaveMember}
         onDelete={handleDeleteMember}
         member={editingMember}
-        allMembers={members}
+        allMembers={allMembers}
       />
       <EditRelationshipModal
         isOpen={isRelationshipModalOpen}
@@ -204,5 +217,13 @@ export default function KinfolkMapper() {
         onSave={handleSaveRelationship}
       />
     </div>
+  );
+}
+
+export default function KinfolkMapper() {
+  return (
+    <ReactFlowProvider>
+      <KinfolkMapperFlow />
+    </ReactFlowProvider>
   );
 }
